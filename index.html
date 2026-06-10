@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DeepScan — Sistema Inteligente de Detección de Deepfakes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black:   #08080E;
+    --deep:    #0D0D1A;
+    --panel:   #12121F;
+    --border:  #1E1E38;
+    --cyan:    #00E5FF;
+    --purple:  #7B2FFF;
+    --red:     #FF3A5C;
+    --white:   #F0F0FF;
+    --muted:   #7A7A9A;
+    --mono:    'Space Mono', monospace;
+    --sans:    'Space Grotesk', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: var(--sans);
+    overflow-x: hidden;
+    line-height: 1.6;
+  }
+
+  /* ── SCAN LINE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 3px,
+      rgba(0,229,255,0.012) 3px,
+      rgba(0,229,255,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.2rem 5%;
+    background: rgba(8,8,14,0.85);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--cyan);
+    letter-spacing: 0.06em;
+    text-decoration: none;
+  }
+
+  .logo span { color: var(--white); }
+
+  nav ul {
+    list-style: none;
+    display: flex;
+    gap: 2rem;
+  }
+
+  nav ul a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: color .2s;
+  }
+
+  nav ul a:hover { color: var(--cyan); }
+
+  .nav-cta {
+    background: var(--cyan);
+    color: var(--black) !important;
+    padding: .45rem 1.2rem;
+    border-radius: 3px;
+    font-weight: 700 !important;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6rem 5% 4rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 30%, rgba(123,47,255,0.18) 0%, transparent 65%),
+      radial-gradient(ellipse 50% 40% at 70% 80%, rgba(0,229,255,0.1) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* Animated grid */
+  .hero-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 0%, transparent 100%);
+    pointer-events: none;
+  }
+
+  .badge {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    border: 1px solid rgba(0,229,255,0.3);
+    padding: .35rem 1rem;
+    border-radius: 100px;
+    margin-bottom: 1.6rem;
+    position: relative;
+  }
+
+  .badge::before {
+    content: '';
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--cyan);
+    margin-right: .5rem;
+    vertical-align: middle;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: .4; transform: scale(1.4); }
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 7vw, 6rem);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    position: relative;
+  }
+
+  h1 .accent { color: var(--cyan); }
+  h1 .threat { color: var(--red); }
+
+  .hero-sub {
+    max-width: 640px;
+    margin: 1.5rem auto 2.5rem;
+    color: var(--muted);
+    font-size: 1.1rem;
+    line-height: 1.7;
+  }
+
+  .hero-btns {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn-primary {
+    background: var(--cyan);
+    color: var(--black);
+    padding: .8rem 2rem;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: .95rem;
+    text-decoration: none;
+    letter-spacing: 0.04em;
+    transition: transform .15s, box-shadow .15s;
+    box-shadow: 0 0 24px rgba(0,229,255,0.3);
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 40px rgba(0,229,255,0.5);
+  }
+
+  .btn-ghost {
+    border: 1px solid var(--border);
+    color: var(--white);
+    padding: .8rem 2rem;
+    border-radius: 4px;
+    font-weight: 500;
+    font-size: .95rem;
+    text-decoration: none;
+    transition: border-color .2s, color .2s;
+  }
+
+  .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  .hero-stats {
+    display: flex;
+    gap: 3rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 4rem;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--border);
+    width: 100%;
+    max-width: 700px;
+  }
+
+  .stat-item { text-align: center; }
+  .stat-num {
+    font-family: var(--mono);
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--cyan);
+    display: block;
+  }
+  .stat-label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+
+  /* ── SECTION BASE ── */
+  section {
+    padding: 6rem 5%;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: .72rem;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    margin-bottom: 1rem;
+  }
+
+  h2 {
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin-bottom: 1rem;
+  }
+
+  .section-desc {
+    color: var(--muted);
+    max-width: 580px;
+    font-size: 1rem;
+    line-height: 1.75;
+    margin-bottom: 3rem;
+  }
+
+  /* ── PROBLEMA ── */
+  .problem {
+    background: var(--deep);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .problem-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem;
+    align-items: center;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .problem-visual {
+    position: relative;
+  }
+
+  .fake-ui {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+    font-family: var(--mono);
+    font-size: .82rem;
+  }
+
+  .fake-ui-header {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: 1rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: .75rem;
+  }
+
+  .dot-red  { width:10px;height:10px;border-radius:50%;background:#FF3A5C;display:inline-block; }
+  .dot-yellow{ width:10px;height:10px;border-radius:50%;background:#FFD600;display:inline-block; }
+  .dot-green { width:10px;height:10px;border-radius:50%;background:#00E676;display:inline-block; }
+
+  .scan-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: .5rem 0;
+    border-bottom: 1px solid rgba(30,30,56,.5);
+    font-size: .78rem;
+  }
+  .scan-row:last-child { border-bottom: none; }
+  .tag-fake {
+    background: rgba(255,58,92,.15);
+    color: #FF3A5C;
+    border: 1px solid rgba(255,58,92,.3);
+    padding: .2rem .6rem;
+    border-radius: 3px;
+    font-size: .7rem;
+    font-weight: 700;
+  }
+  .tag-real {
+    background: rgba(0,230,118,.12);
+    color: #00E676;
+    border: 1px solid rgba(0,230,118,.25);
+    padding: .2rem .6rem;
+    border-radius: 3px;
+    font-size: .7rem;
+    font-weight: 700;
+  }
+  .confidence {
+    color: var(--muted);
+    font-size: .72rem;
+  }
+
+  /* ── OBJETIVOS ── */
+  .objectives { max-width: 1100px; margin: 0 auto; }
+  .obj-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.5rem;
+  }
+  .obj-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.8rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s, transform .2s;
+  }
+  .obj-card:hover { border-color: var(--cyan); transform: translateY(-3px); }
+  .obj-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--purple), var(--cyan));
+  }
+  .obj-icon {
+    font-size: 1.8rem;
+    margin-bottom: 1rem;
+    display: block;
+  }
+  .obj-card h3 { font-size: 1rem; margin-bottom: .5rem; font-weight: 600; }
+  .obj-card p  { color: var(--muted); font-size: .88rem; line-height: 1.6; }
+
+  /* ── USUARIOS ── */
+  .users-section { background: var(--deep); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .users-wrap { max-width: 1100px; margin: 0 auto; }
+  .users-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.5rem;
+  }
+  .user-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2rem;
+    transition: border-color .2s;
+  }
+  .user-card:hover { border-color: var(--purple); }
+  .user-avatar {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    margin-bottom: 1.2rem;
+  }
+  .ua-blue   { background: rgba(0,229,255,.1); border: 1px solid rgba(0,229,255,.2); }
+  .ua-purple { background: rgba(123,47,255,.1); border: 1px solid rgba(123,47,255,.2); }
+  .ua-red    { background: rgba(255,58,92,.1);  border: 1px solid rgba(255,58,92,.2);  }
+  .ua-green  { background: rgba(0,230,118,.1);  border: 1px solid rgba(0,230,118,.2);  }
+
+  .user-card h3 { font-size: 1rem; font-weight: 600; margin-bottom: .8rem; }
+  .user-card ul { list-style: none; }
+  .user-card ul li {
+    color: var(--muted);
+    font-size: .85rem;
+    padding: .4rem 0;
+    border-bottom: 1px solid rgba(30,30,56,.5);
+    padding-left: 1rem;
+    position: relative;
+    line-height: 1.5;
+  }
+  .user-card ul li::before {
+    content: '›';
+    position: absolute;
+    left: 0;
+    color: var(--cyan);
+    font-weight: 700;
+  }
+  .user-card ul li:last-child { border-bottom: none; }
+
+  /* ── TECNOLOGÍAS ── */
+  .tech-section { max-width: 1100px; margin: 0 auto; }
+  .tech-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.5rem;
+  }
+  .tech-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.6rem;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .tech-card:hover {
+    border-color: rgba(0,229,255,.4);
+    box-shadow: 0 0 20px rgba(0,229,255,.07);
+  }
+  .tech-top {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    margin-bottom: 1rem;
+  }
+  .tech-icon {
+    width: 40px; height: 40px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+  }
+  .ti-blue   { background: rgba(0,229,255,.1); }
+  .ti-orange { background: rgba(255,120,40,.1); }
+  .ti-green  { background: rgba(0,230,118,.1); }
+  .ti-purple { background: rgba(123,47,255,.1); }
+  .ti-red    { background: rgba(255,58,92,.1); }
+  .ti-teal   { background: rgba(0,188,212,.1); }
+
+  .tech-name {
+    font-family: var(--mono);
+    font-size: .95rem;
+    font-weight: 700;
+    color: var(--white);
+    display: block;
+  }
+  .tech-where {
+    font-size: .72rem;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: .1em;
+  }
+  .tech-card p {
+    font-size: .85rem;
+    color: var(--muted);
+    line-height: 1.65;
+    margin-top: .5rem;
+  }
+  .ml-highlight {
+    background: var(--deep);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 2rem;
+    margin-top: 2.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .ml-highlight::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--purple), var(--cyan), var(--red));
+  }
+  .ml-highlight h3 {
+    font-size: 1.1rem;
+    margin-bottom: 1rem;
+    color: var(--cyan);
+    font-family: var(--mono);
+  }
+  .ml-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  .ml-item {
+    background: rgba(123,47,255,.06);
+    border: 1px solid rgba(123,47,255,.2);
+    border-radius: 6px;
+    padding: 1rem;
+  }
+  .ml-item h4 { font-size: .85rem; color: var(--white); margin-bottom: .4rem; font-weight: 600; }
+  .ml-item p  { font-size: .78rem; color: var(--muted); line-height: 1.6; }
+
+  /* ── MONETIZACIÓN ── */
+  .monetization { background: var(--deep); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .mono-wrap { max-width: 1100px; margin: 0 auto; }
+  .plans-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.5rem;
+  }
+  .plan-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 2rem;
+    position: relative;
+    transition: transform .2s, border-color .2s;
+  }
+  .plan-card:hover { transform: translateY(-4px); }
+  .plan-card.featured {
+    border-color: var(--cyan);
+    box-shadow: 0 0 30px rgba(0,229,255,.12);
+  }
+  .plan-badge {
+    position: absolute;
+    top: -12px; left: 50%;
+    transform: translateX(-50%);
+    background: var(--cyan);
+    color: var(--black);
+    font-size: .7rem;
+    font-weight: 700;
+    padding: .2rem .8rem;
+    border-radius: 100px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .plan-icon { font-size: 2rem; margin-bottom: 1rem; display: block; }
+  .plan-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: .3rem; }
+  .plan-price {
+    font-family: var(--mono);
+    font-size: 1.6rem;
+    color: var(--cyan);
+    font-weight: 700;
+    margin: .5rem 0;
+  }
+  .plan-price span { font-size: .85rem; color: var(--muted); font-weight: 400; }
+  .plan-desc { font-size: .85rem; color: var(--muted); margin-bottom: 1.2rem; line-height: 1.6; }
+  .plan-features { list-style: none; }
+  .plan-features li {
+    font-size: .83rem;
+    color: var(--muted);
+    padding: .4rem 0;
+    border-bottom: 1px solid rgba(30,30,56,.5);
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    line-height: 1.5;
+  }
+  .plan-features li:last-child { border-bottom: none; }
+  .plan-features li::before {
+    content: '✓';
+    color: var(--cyan);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  /* ── EQUIPO ── */
+  .team-section { max-width: 1100px; margin: 0 auto; }
+  .team-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.5rem;
+  }
+  .team-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 2rem;
+    text-align: center;
+    transition: border-color .2s, transform .2s;
+  }
+  .team-card:hover { border-color: var(--purple); transform: translateY(-3px); }
+  .team-avatar {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    margin: 0 auto 1.2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    border: 2px solid var(--border);
+    position: relative;
+  }
+  .team-avatar::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    background: linear-gradient(135deg, var(--purple), var(--cyan)) border-box;
+    -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: destination-out;
+    mask-composite: exclude;
+  }
+  .team-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: .3rem; }
+  .team-matricula {
+    font-family: var(--mono);
+    font-size: .72rem;
+    color: var(--cyan);
+    letter-spacing: .12em;
+    margin-bottom: .5rem;
+    display: block;
+  }
+  .team-role { font-size: .85rem; color: var(--muted); }
+
+  /* ── FOOTER ── */
+  footer {
+    background: var(--deep);
+    border-top: 1px solid var(--border);
+    padding: 3rem 5%;
+    text-align: center;
+  }
+  .footer-logo {
+    font-family: var(--mono);
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--cyan);
+    margin-bottom: 1rem;
+    display: block;
+  }
+  .footer-cat {
+    display: inline-block;
+    font-size: .75rem;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: .3rem .9rem;
+    border-radius: 100px;
+    margin-bottom: 1.5rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    font-family: var(--mono);
+  }
+  .footer-desc {
+    color: var(--muted);
+    font-size: .88rem;
+    max-width: 480px;
+    margin: 0 auto 2rem;
+    line-height: 1.7;
+  }
+  .footer-refs {
+    border-top: 1px solid var(--border);
+    padding-top: 1.5rem;
+    margin-top: 1rem;
+  }
+  .footer-refs h4 {
+    font-family: var(--mono);
+    font-size: .72rem;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: .8rem;
+  }
+  .footer-refs ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    align-items: center;
+  }
+  .footer-refs li {
+    font-size: .78rem;
+    color: var(--muted);
+    opacity: .65;
+  }
+  .copy {
+    margin-top: 2rem;
+    font-size: .75rem;
+    color: var(--muted);
+    opacity: .5;
+    font-family: var(--mono);
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .problem-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+    nav ul { display: none; }
+    section { padding: 4rem 5%; }
+    h1 { font-size: 2.4rem; }
+    .hero-stats { gap: 1.5rem; }
+    .stat-num { font-size: 1.5rem; }
+  }
+
+  /* ── SCROLL ANIMATIONS ── */
+  .fade-in {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity .6s ease, transform .6s ease;
+  }
+  .fade-in.visible { opacity: 1; transform: none; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class="logo" href="#"><span>Deep</span>Scan</a>
+  <ul>
+    <li><a href="#problema">Problema</a></li>
+    <li><a href="#objetivos">Objetivos</a></li>
+    <li><a href="#usuarios">Usuarios</a></li>
+    <li><a href="#tecnologias">Tecnologías</a></li>
+    <li><a href="#equipo">Equipo</a></li>
+    <li><a href="#monetizacion" class="nav-cta">Planes</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-grid"></div>
+  <div class="badge">Ciencias Humanas · IA Aplicada</div>
+  <h1>
+    Detecta lo <span class="threat">falso</span>.<br>
+    Protege la <span class="accent">verdad</span>.
+  </h1>
+  <p class="hero-sub">
+    DeepScan es un sistema móvil inteligente que analiza imágenes y videos con Machine Learning
+    para identificar deepfakes y contenido manipulado digitalmente, protegiendo entornos académicos
+    de la desinformación.
+  </p>
+  <div class="hero-btns">
+    <a href="#objetivos" class="btn-primary">Explorar el proyecto</a>
+    <a href="#tecnologias" class="btn-ghost">Ver tecnologías</a>
+  </div>
+  <div class="hero-stats">
+    <div class="stat-item">
+      <span class="stat-num">4</span>
+      <span class="stat-label">Tipos de usuario</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-num">8</span>
+      <span class="stat-label">Tecnologías</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-num">3</span>
+      <span class="stat-label">Módulos ML</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-num">100%</span>
+      <span class="stat-label">Open source AI</span>
+    </div>
+  </div>
+</section>
+
+<!-- PROBLEMA -->
+<section class="problem" id="problema">
+  <div class="problem-grid fade-in">
+    <div>
+      <p class="section-label">Problemática</p>
+      <h2>La manipulación digital es el nuevo vector de desinformación</h2>
+      <p class="section-desc">
+        Las herramientas de IA generativa han democratizado la creación de deepfakes: imágenes y videos
+        hiperrealistas que nunca ocurrieron. En entornos universitarios, este fenómeno representa un riesgo
+        para la integridad académica, la reputación de personas y la veracidad del conocimiento.
+      </p>
+      <ul style="list-style:none; display:flex; flex-direction:column; gap:1rem;">
+        <li style="display:flex;gap:.8rem;align-items:flex-start;">
+          <span style="color:var(--red);font-size:1.1rem;flex-shrink:0;margin-top:.1rem;">⚠</span>
+          <span style="color:var(--muted);font-size:.9rem;line-height:1.6;">Fraude e identidad suplantada en materiales académicos digitales.</span>
+        </li>
+        <li style="display:flex;gap:.8rem;align-items:flex-start;">
+          <span style="color:var(--red);font-size:1.1rem;flex-shrink:0;margin-top:.1rem;">⚠</span>
+          <span style="color:var(--muted);font-size:.9rem;line-height:1.6;">Circulación viral de noticias falsas con respaldo audiovisual fabricado.</span>
+        </li>
+        <li style="display:flex;gap:.8rem;align-items:flex-start;">
+          <span style="color:var(--red);font-size:1.1rem;flex-shrink:0;margin-top:.1rem;">⚠</span>
+          <span style="color:var(--muted);font-size:.9rem;line-height:1.6;">Daño reputacional irreversible a estudiantes, docentes e investigadores.</span>
+        </li>
+        <li style="display:flex;gap:.8rem;align-items:flex-start;">
+          <span style="color:var(--red);font-size:1.1rem;flex-shrink:0;margin-top:.1rem;">⚠</span>
+          <span style="color:var(--muted);font-size:.9rem;line-height:1.6;">Ausencia de herramientas accesibles de verificación para el ciudadano común.</span>
+        </li>
+      </ul>
+    </div>
+    <div class="problem-visual">
+      <div class="fake-ui">
+        <div class="fake-ui-header">
+          <span class="dot-red"></span>
+          <span class="dot-yellow"></span>
+          <span class="dot-green"></span>
+          <span style="margin-left:.5rem">DeepScan · Análisis en tiempo real</span>
+        </div>
+        <div class="scan-row">
+          <span style="color:var(--muted)">video_conferencia_rector.mp4</span>
+          <span class="tag-fake">FALSO 97.3%</span>
+        </div>
+        <div class="scan-row">
+          <span style="color:var(--muted)">foto_credencial_alumno.jpg</span>
+          <span class="tag-real">REAL 99.1%</span>
+        </div>
+        <div class="scan-row">
+          <span style="color:var(--muted)">noticia_prensa_local.png</span>
+          <span class="tag-fake">FALSO 88.6%</span>
+        </div>
+        <div class="scan-row">
+          <span style="color:var(--muted)">grabacion_clase_zoom.mp4</span>
+          <span class="tag-real">REAL 95.4%</span>
+        </div>
+        <div class="scan-row">
+          <span style="color:var(--muted)">imagen_investigacion.jpg</span>
+          <span class="tag-real">REAL 91.8%</span>
+        </div>
+        <div style="margin-top:1.2rem; padding-top:.8rem; border-top:1px solid var(--border); color:var(--muted); font-size:.72rem;">
+          <span style="color:var(--cyan)">▶ Reporte generado · </span>5 archivos · 2 deepfakes detectados
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- OBJETIVOS -->
+<section id="objetivos">
+  <div class="objectives fade-in">
+    <p class="section-label">Objetivos del Proyecto</p>
+    <h2>¿Qué construye DeepScan?</h2>
+    <p class="section-desc">
+      Una aplicación móvil con backend inteligente capaz de analizar contenido multimedia
+      y entregar resultados de autenticidad en tiempo real, respaldados por modelos de Machine Learning.
+    </p>
+    <div class="obj-grid">
+      <div class="obj-card">
+        <span class="obj-icon">🧠</span>
+        <h3>Modelos de detección</h3>
+        <p>Implementar redes neuronales entrenadas específicamente para identificar artefactos de manipulación en imágenes y videos generados por IA.</p>
+      </div>
+      <div class="obj-card">
+        <span class="obj-icon">🔍</span>
+        <h3>Análisis multimedia</h3>
+        <p>Procesar imágenes y videos subidos desde dispositivos móviles, aplicando visión computacional con OpenCV y TensorFlow.</p>
+      </div>
+      <div class="obj-card">
+        <span class="obj-icon">📄</span>
+        <h3>Reportes automáticos</h3>
+        <p>Generar reportes técnicos descargables con nivel de confianza, regiones analizadas y evidencia de manipulación detectada.</p>
+      </div>
+      <div class="obj-card">
+        <span class="obj-icon">💬</span>
+        <h3>Asistente conversacional</h3>
+        <p>Chatbot local impulsado por Llama 3 + LangChain para orientar a usuarios sobre desinformación digital y buenas prácticas.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- USUARIOS -->
+<section class="users-section" id="usuarios">
+  <div class="users-wrap fade-in">
+    <p class="section-label">Usuarios Finales</p>
+    <h2>¿A quién va dirigido?</h2>
+    <p class="section-desc">
+      DeepScan está diseñado para el ecosistema universitario: desde el estudiante que verifica un material hasta el investigador que necesita evidencia técnica robusta.
+    </p>
+    <div class="users-grid">
+      <div class="user-card">
+        <div class="user-avatar ua-blue">🎓</div>
+        <h3>Estudiante Universitario</h3>
+        <ul>
+          <li>Subir imágenes o videos desde el dispositivo móvil</li>
+          <li>Obtener análisis de autenticidad del contenido</li>
+          <li>Consultar recomendaciones sobre buenas prácticas digitales</li>
+        </ul>
+      </div>
+      <div class="user-card">
+        <div class="user-avatar ua-purple">🔬</div>
+        <h3>Profesor / Investigador</h3>
+        <ul>
+          <li>Analizar patrones de manipulación en materiales académicos</li>
+          <li>Exportar reportes técnicos para investigación o docencia</li>
+          <li>Acceder a estadísticas históricas de análisis</li>
+        </ul>
+      </div>
+      <div class="user-card">
+        <div class="user-avatar ua-red">🛡️</div>
+        <h3>Administrador del Sistema</h3>
+        <ul>
+          <li>Gestionar y actualizar modelos de análisis</li>
+          <li>Configurar niveles de confianza del sistema</li>
+          <li>Monitorear el uso y rendimiento de la plataforma</li>
+        </ul>
+      </div>
+      <div class="user-card">
+        <div class="user-avatar ua-green">📢</div>
+        <h3>Personal de Difusión</h3>
+        <ul>
+          <li>Verificar materiales antes de su publicación institucional</li>
+          <li>Validar autenticidad de contenido multimedia oficial</li>
+          <li>Generar certificados de autenticidad para comunicados</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TECNOLOGÍAS -->
+<section id="tecnologias">
+  <div class="tech-section fade-in">
+    <p class="section-label">Stack Tecnológico</p>
+    <h2>Tecnologías, implementación y justificación</h2>
+    <p class="section-desc">
+      Cada herramienta fue elegida con propósito concreto. Aquí detallamos dónde se aplica cada tecnología y por qué es la opción más adecuada.
+    </p>
+    <div class="tech-grid">
+      <div class="tech-card">
+        <div class="tech-top">
+          <div class="tech-icon ti-blue">🐍</div>
+          <div>
+            <span class="tech-name">Python</span>
+            <span class="tech-where">Backend · Procesamiento IA</span>
+          </div>
+        </div>
+        <p>Lenguaje base del backend y de todos los pipelines de IA. Python es el estándar de la industria en Machine Learning por su ecosistema de librerías (NumPy, scikit-learn, Pandas) y su integración nativa con TensorFlow y OpenCV.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-top">
+          <div class="tech-icon ti-orange">👁️</div>
+          <div>
+            <span class="tech-name">OpenCV</span>
+            <span class="tech-where">Backend · Preprocesamiento de imágenes</span>
+          </div>
+        </div>
+        <p>Aplicado en el preprocesamiento de cada frame antes de llegar al modelo de detección: redimensionado, normalización, detección de rostros y extracción de regiones de interés. Sin OpenCV, TensorFlow recibiría datos crudos de baja calidad.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-top">
+          <div class="tech-icon ti-orange">🤖</div>
+          <div>
+            <span class="tech-name">TensorFlow</span>
+            <span class="tech-where">Backend · Motor de detección deepfake</span>
+          </div>
+        </div>
+        <p>Framework principal para entrenar y servir los modelos de clasificación. Soporta arquitecturas CNN y transformers necesarias para detectar artefactos de GAN. Su capacidad de exportar modelos en TFLite permite ejecutarlos en móviles para análisis offline.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-top">
+          <div class="tech-icon ti-blue">📱</div>
+          <div>
+            <span class="tech-name">Flutter</span>
+            <span class="tech-where">Aplicación móvil · Android e iOS</span>
+          </div>
+        </div>
+        <p>Framework elegido para la app porque permite publicar en Android e iOS con una sola base de código. Gestiona la carga de archivos, visualización de resultados y la interfaz del chatbot. Su rendimiento nativo garantiza una experiencia fluida al procesar archivos multimedia.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-top">
+          <div class="tech-icon ti-green">⚡</div>
+          <div>
+            <span class="tech-name">FastAPI</span>
+            <span class="tech-where">Backend · API REST asíncrona</span>
+          </div>
+        </div>
+        <p>Sirve como puente entre la app móvil y los modelos de IA. Su arquitectura asíncrona en Python maneja múltiples solicitudes de análisis simultáneas sin bloqueo. Genera documentación automática de endpoints, facilitando el mantenimiento y pruebas.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-top">
+          <div class="tech-icon ti-teal">🗄️</div>
+          <div>
+            <span class="tech-name">PostgreSQL</span>
+            <span class="tech-where">Backend · Base de datos relacional</span>
+          </div>
+        </div>
+        <p>Almacena usuarios, historial de análisis, reportes generados y metadatos de cada archivo procesado. Su soporte para tipos JSON permite guardar los resultados detallados de cada análisis sin perder flexibilidad estructural.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-top">
+          <div class="tech-icon ti-purple">🦙</div>
+          <div>
+            <span class="tech-name">Llama 3 (local)</span>
+            <span class="tech-where">Backend · Asistente conversacional</span>
+          </div>
+        </div>
+        <p>Modelo de lenguaje ejecutado localmente (sin enviar datos a servidores externos), lo que garantiza privacidad total. Alimenta el chatbot sobre desinformación digital, respondiendo consultas en lenguaje natural sin depender de APIs de pago externas.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-top">
+          <div class="tech-icon ti-purple">🔗</div>
+          <div>
+            <span class="tech-name">LangChain</span>
+            <span class="tech-where">Backend · Orquestación del LLM</span>
+          </div>
+        </div>
+        <p>Conecta Llama 3 con la base de datos de reportes y el contexto del usuario para respuestas contextualizadas. Permite encadenar: consulta del usuario → búsqueda en historial → respuesta enriquecida, construyendo un asistente realmente útil y no genérico.</p>
+      </div>
+    </div>
+
+    <!-- MACHINE LEARNING SPOTLIGHT -->
+    <div class="ml-highlight">
+      <h3>🧬 ¿Dónde actúa el Machine Learning y por qué?</h3>
+      <p style="color:var(--muted);font-size:.9rem;line-height:1.7;margin-bottom:1rem;">
+        El ML es el núcleo técnico de DeepScan. Sin modelos entrenados no existe la capacidad de distinguir lo real de lo generado artificialmente.
+        Se implementa en tres capas del sistema backend, cada una con una función específica:
+      </p>
+      <div class="ml-grid">
+        <div class="ml-item">
+          <h4>🖼️ Detección en imágenes</h4>
+          <p>Red neuronal convolucional (CNN) con TensorFlow que analiza texturas faciales, bordes inconsistentes y artefactos de compresión típicos de GAN/Diffusion. Entrenada sobre datasets como FaceForensics++.</p>
+        </div>
+        <div class="ml-item">
+          <h4>🎬 Análisis de video frame-a-frame</h4>
+          <p>Pipeline OpenCV + TensorFlow que extrae cada frame del video, detecta rostros con Haar Cascade, los recorta y los pasa al modelo de clasificación. El resultado es una puntuación por segundo de video.</p>
+        </div>
+        <div class="ml-item">
+          <h4>📊 Reporte de confianza</h4>
+          <p>El modelo retorna probabilidades continuas (0–100%) que se traducen en reportes técnicos con mapa de calor de regiones sospechosas, exportables en PDF para uso en investigación.</p>
+        </div>
+        <div class="ml-item">
+          <h4>💬 NLP conversacional</h4>
+          <p>Llama 3 + LangChain actúa como modelo de lenguaje local para el chatbot. El ML aquí no detecta deepfakes, sino que comprende preguntas en lenguaje natural y genera respuestas educativas contextualizadas.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MONETIZACIÓN -->
+<section class="monetization" id="monetizacion">
+  <div class="mono-wrap fade-in">
+    <p class="section-label">Modelo de Monetización</p>
+    <h2>Planes de acceso al sistema</h2>
+    <p class="section-desc">
+      DeepScan opera bajo un modelo freemium orientado a instituciones educativas,
+      con planes escalonados según volumen de análisis y funcionalidades avanzadas.
+    </p>
+    <div class="plans-grid">
+      <div class="plan-card">
+        <span class="plan-icon">🆓</span>
+        <h3>Estudiante Free</h3>
+        <div class="plan-price">$0 <span>/ mes</span></div>
+        <p class="plan-desc">Acceso básico para estudiantes universitarios con correo institucional.</p>
+        <ul class="plan-features">
+          <li>10 análisis de imagen al mes</li>
+          <li>3 análisis de video (hasta 30 seg)</li>
+          <li>Acceso al chatbot de desinformación</li>
+          <li>Reporte básico de autenticidad</li>
+        </ul>
+      </div>
+      <div class="plan-card featured">
+        <span class="plan-badge">Más Popular</span>
+        <span class="plan-icon">🎓</span>
+        <h3>Académico Pro</h3>
+        <div class="plan-price">$4.99 <span>/ mes</span></div>
+        <p class="plan-desc">Para investigadores y docentes que necesitan reportes técnicos exportables.</p>
+        <ul class="plan-features">
+          <li>Análisis ilimitados de imagen</li>
+          <li>Videos de hasta 5 minutos</li>
+          <li>Reportes técnicos en PDF con mapa de calor</li>
+          <li>Historial de análisis completo</li>
+          <li>Exportación de evidencia</li>
+        </ul>
+      </div>
+      <div class="plan-card">
+        <span class="plan-icon">🏛️</span>
+        <h3>Institucional</h3>
+        <div class="plan-price">$49 <span>/ mes</span></div>
+        <p class="plan-desc">Licencia para departamentos universitarios o medios institucionales.</p>
+        <ul class="plan-features">
+          <li>Hasta 50 cuentas Pro incluidas</li>
+          <li>Panel de administración institucional</li>
+          <li>Modelos configurables por el admin</li>
+          <li>Integración con sistemas universitarios</li>
+          <li>Soporte técnico prioritario</li>
+        </ul>
+      </div>
+      <div class="plan-card">
+        <span class="plan-icon">🔬</span>
+        <h3>Investigación / API</h3>
+        <div class="plan-price">Custom</div>
+        <p class="plan-desc">Acceso directo a la API para investigadores que integran DeepScan en proyectos propios.</p>
+        <ul class="plan-features">
+          <li>Acceso REST API con tokens</li>
+          <li>Modelos personalizados bajo petición</li>
+          <li>Datos de entrenamiento compartidos</li>
+          <li>Cotización según volumen de requests</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EQUIPO -->
+<section id="equipo">
+  <div class="team-section fade-in">
+    <p class="section-label">Equipo de Desarrollo</p>
+    <h2>Quiénes construyen DeepScan</h2>
+    <p class="section-desc">
+      Tres desarrolladores con enfoque en IA, mobile y sistemas backend, comprometidos con la integridad digital en el ámbito académico.
+    </p>
+    <div class="team-grid">
+      <div class="team-card">
+        <div class="team-avatar" style="background:rgba(0,229,255,.08);">👨‍💻</div>
+        <h3>Miguel Ángel Álvarez</h3>
+        <span class="team-matricula">Matrícula: 223253</span>
+        <p class="team-role">Desarrollo de modelos ML · TensorFlow · Arquitectura del sistema de detección</p>
+      </div>
+      <div class="team-card">
+        <div class="team-avatar" style="background:rgba(123,47,255,.08);">👨‍🔬</div>
+        <h3>Daniel Eduardo López Díaz</h3>
+        <span class="team-matricula">Matrícula: 233546</span>
+        <p class="team-role">Backend FastAPI · Integración LLM · Base de datos PostgreSQL</p>
+      </div>
+      <div class="team-card">
+        <div class="team-avatar" style="background:rgba(0,230,118,.08);">👨‍📱</div>
+        <h3>Fernando Manuel Mijangos Rodríguez</h3>
+        <span class="team-matricula">Matrícula: 233373</span>
+        <p class="team-role">Desarrollo móvil Flutter · UX/UI · Integración API con la app</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <span class="footer-logo">DeepScan</span>
+  <span class="footer-cat">Ciencias Humanas · IA Aplicada</span>
+  <p class="footer-desc">
+    Sistema Inteligente de Detección de Deepfakes y Contenido Manipulado.
+    Proyecto académico orientado a la protección de la integridad informativa en entornos universitarios.
+  </p>
+  <div class="footer-refs">
+    <h4>Bibliografía</h4>
+    <ul>
+      <li>Goodfellow, I. et al. (2014). Generative Adversarial Networks.</li>
+      <li>Géron, A. (2022). Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow.</li>
+      <li>OpenCV Documentation (2024). Open Source Computer Vision Library.</li>
+      <li>Touvron, H. et al. (2023). Llama 2: Open Foundation and Fine-Tuned Chat Models.</li>
+    </ul>
+  </div>
+  <p class="copy">© 2025 DeepScan · Proyecto Escolar · Todos los derechos reservados</p>
+</footer>
+
+<script>
+  // Scroll fade-in
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        observer.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
